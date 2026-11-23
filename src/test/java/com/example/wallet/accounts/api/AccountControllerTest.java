@@ -3,10 +3,13 @@ package com.example.wallet.accounts.api;
 import com.example.wallet.accounts.AccountService;
 import com.example.wallet.accounts.AccountStatus;
 import com.example.wallet.accounts.InMemoryAccountRepository;
+import com.example.wallet.accounts.JpaAccountRepository;
+import com.example.wallet.accounts.entity.AccountEntity;
 import com.example.wallet.api.error.ApiExceptionHandler;
 import com.example.wallet.api.filter.CorrelationIdFilter;
 import com.example.wallet.clients.*;
-import com.example.wallet.ledger.InMemoryLedgerRepository;
+import com.example.wallet.ledger.JpaLedgerRepository;
+import com.example.wallet.outbox.JpaOutboxEventRepository;
 import com.example.wallet.shared.money.Currency;
 import com.example.wallet.shared.money.Money;
 import org.junit.jupiter.api.Test;
@@ -20,8 +23,10 @@ import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
+import static com.example.wallet.accounts.api.JpaRepositoryStub.unused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,9 +37,15 @@ class AccountControllerTest {
     private final ClientId clientId = new ClientId(UUID.randomUUID());
     private final InMemoryClientRepository clients = new InMemoryClientRepository();
     private final InMemoryAccountRepository accounts = new InMemoryAccountRepository();
+    private final UUID storedAccountId = UUID.randomUUID();
     private final Instant now = Instant.parse("2026-10-06T09:00:00Z");
+    private final AccountEntity storedAccount = new AccountEntity(storedAccountId, clientId.value(), Currency.RUB, now);
+    private final JpaAccountRepository jpaAccounts = JpaRepositoryStub.withAccountLookup((id, ownerId) ->
+            Optional.of(storedAccount)
+                    .filter(account -> account.getId().equals(id) && account.getClientId().equals(ownerId)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccountController(
-            new AccountService(accounts, clients, new InMemoryLedgerRepository(), Clock.fixed(now, ZoneOffset.UTC))
+            new AccountService(accounts, clients, Clock.fixed(now, ZoneOffset.UTC),
+                    jpaAccounts, unused(JpaLedgerRepository.class), unused(JpaOutboxEventRepository.class))
     )).setControllerAdvice(new ApiExceptionHandler())
             .addFilters(new CorrelationIdFilter()).build();
 
@@ -61,29 +72,25 @@ class AccountControllerTest {
     }
 
     @Test
-    void getsCreatedAccountByLocationWithoutChangingState() throws Exception {
-        clients.save(new Client(clientId, "test-client", "Иван", ClientStatus.ACTIVE, now, now));
-        var created = mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse();
-
-        mvc.perform(get(created.getHeader("Location")))
+    void getsAccountForOwner() throws Exception {
+        mvc.perform(get("/api/v1/accounts/{accountId}", storedAccountId).header("X-Client-Id", clientId.value()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(content().json(created.getContentAsString()))
+                .andExpect(jsonPath("$.id").value(storedAccountId.toString()))
                 .andExpect(jsonPath("$.clientId").value(clientId.value().toString()))
                 .andExpect(jsonPath("$.currency").value("RUB"))
                 .andExpect(jsonPath("$.balance").value("0.00"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.createdAt").value(now.toString()));
 
-        assertEquals(1, accounts.findAllByClientId(clientId).size());
-        assertEquals(0, accounts.findAllByClientId(clientId).getFirst().getBalance().getAmount().signum());
+        mvc.perform(get("/api/v1/accounts/{accountId}", storedAccountId).header("X-Client-Id", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"));
     }
 
     @Test
     void unknownAccountReturns404() throws Exception {
-        mvc.perform(get("/api/v1/accounts/{accountId}", UUID.randomUUID()))
+        mvc.perform(get("/api/v1/accounts/{accountId}", UUID.randomUUID()).header("X-Client-Id", clientId.value()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -92,7 +99,7 @@ class AccountControllerTest {
 
     @Test
     void malformedAccountIdReturns400() throws Exception {
-        mvc.perform(get("/api/v1/accounts/not-a-uuid"))
+        mvc.perform(get("/api/v1/accounts/not-a-uuid").header("X-Client-Id", clientId.value()))
                 .andExpect(status().isBadRequest());
     }
 
@@ -111,9 +118,7 @@ class AccountControllerTest {
                     .andExpect(jsonPath("$.status").value("BLOCKED"))
                     .andExpect(jsonPath("$.balance").value("0.00"));
         }
-        mvc.perform(get("/api/v1/accounts/{accountId}", account.id().getValue()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("BLOCKED"));
+        assertEquals(AccountStatus.BLOCKED, accounts.findById(account.id()).orElseThrow().status());
     }
 
     @Test
@@ -142,11 +147,9 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.type").value("urn:wallet:problem:account-status-change-not-allowed"))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_STATUS_CHANGE_NOT_ALLOWED"));
 
-        assertEquals(AccountStatus.CLOSED, accounts.findById(account.id()).orElseThrow().status());
-        mvc.perform(get("/api/v1/accounts/{accountId}", account.id().getValue()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CLOSED"))
-                .andExpect(jsonPath("$.balance").value("0.00"));
+        var savedAccount = accounts.findById(account.id()).orElseThrow();
+        assertEquals(AccountStatus.CLOSED, savedAccount.status());
+        assertEquals(0, savedAccount.getBalance().getAmount().signum());
     }
 
     @Test

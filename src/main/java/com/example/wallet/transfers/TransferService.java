@@ -92,12 +92,12 @@ public final class TransferService {
         Account sourceAccount = accountRepository
                 .findById(transferCommand.sourceAccountId())
                 .orElseThrow(() -> new AccountNotFoundException(
-                        transferCommand.sourceAccountId()
+                        transferCommand.sourceAccountId().getValue()
                 ));
         Account targetAccount = accountRepository
                 .findById(transferCommand.targetAccountId())
                 .orElseThrow(() -> new AccountNotFoundException(
-                        transferCommand.targetAccountId()
+                        transferCommand.targetAccountId().getValue()
                 ));
 
         if (!sourceAccount.isActive() || !targetAccount.isActive()) {

@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 
+// TODO: После перевода всей логики на базу данных использовать AccountEntity вместо Account
 public final class Account {
     private final AccountId accountId;
     private final ClientId clientId;
@@ -108,7 +109,7 @@ public final class Account {
 
     private void requireNotClosed() {
         if (status == AccountStatus.CLOSED) {
-            throw new AccountNotAllowStatusChangeException(accountId);
+            throw new AccountNotAllowStatusChangeException(accountId.getValue());
         }
     }
 

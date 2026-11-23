@@ -1,12 +1,11 @@
 package com.example.wallet.accounts.exceptions;
 
-import com.example.wallet.accounts.AccountId;
-
 import java.util.Objects;
+import java.util.UUID;
 
 public class AccountNotAllowStatusChangeException extends RuntimeException {
-    public AccountNotAllowStatusChangeException(AccountId accountId) {
+    public AccountNotAllowStatusChangeException(UUID accountId) {
         super("Изменение статуса закрытого счёта запрещено: "
-                + Objects.requireNonNull(accountId, "accountId must not be null").getValue());
+                + Objects.requireNonNull(accountId, "accountId must not be null"));
     }
 }

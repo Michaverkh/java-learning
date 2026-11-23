@@ -1,6 +1,7 @@
 package com.example.wallet.accounts.api;
 
 import com.example.wallet.accounts.Account;
+import com.example.wallet.accounts.entity.AccountEntity;
 import com.example.wallet.shared.money.Money;
 
 import java.math.RoundingMode;
@@ -22,6 +23,19 @@ public final class AccountMapper {
                 balance.getAmount().setScale(2, RoundingMode.UNNECESSARY).toPlainString(),
                 account.status().name(),
                 account.createdAt()
+        );
+    }
+
+    public static AccountResponse entityToResponse(AccountEntity accountEntity) {
+        Objects.requireNonNull(accountEntity, "account must not be null");
+
+        return new AccountResponse(
+                accountEntity.getId(),
+                accountEntity.getClientId(),
+                accountEntity.getCurrency().name(),
+                accountEntity.getBalance().setScale(2, RoundingMode.UNNECESSARY).toPlainString(),
+                accountEntity.getStatus().name(),
+                accountEntity.getCreatedAt()
         );
     }
 

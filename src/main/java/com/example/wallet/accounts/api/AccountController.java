@@ -2,9 +2,13 @@ package com.example.wallet.accounts.api;
 
 import com.example.wallet.accounts.Account;
 import com.example.wallet.accounts.AccountService;
-import com.example.wallet.ledger.LedgerEntry;
+import com.example.wallet.accounts.entity.AccountEntity;
+import com.example.wallet.api.filter.CorrelationIdFilter;
+import com.example.wallet.ledger.OperationItem;
+import com.example.wallet.shared.money.Money;
 import com.example.wallet.shared.pagination.PageResponse;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -36,14 +40,31 @@ public class AccountController {
         ).body(response);
     }
 
+    @PostMapping(
+            path = "/accounts/{accountId}/deposits",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AccountResponse> deposit(
+            @PathVariable UUID accountId,
+            @Valid @RequestBody DepositRequest request,
+            @RequestHeader("X-Client-Id") UUID clientId,
+            @RequestAttribute(CorrelationIdFilter.ATTRIBUTE_NAME) String correlationId
+    ) {
+        Money money = new Money(request.currency(), request.amount());
+        AccountEntity accountEntity = service.deposit(accountId, clientId, money, correlationId);
+        AccountResponse response = AccountMapper.entityToResponse(accountEntity);
+
+        return ResponseEntity.ok().body(response);
+    }
+
     @GetMapping(
             path = "/accounts/{accountId}",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AccountResponse> get(
-            @PathVariable UUID accountId
+            @PathVariable UUID accountId,
+            @RequestHeader("X-Client-Id") UUID clientId
     ) {
-        Account account = service.getAccountById(accountId);
-        AccountResponse response = AccountMapper.toResponse(account);
+        AccountEntity accountEntity = service.getAccountByIdAndClientId(accountId, clientId);
+        AccountResponse response = AccountMapper.entityToResponse(accountEntity);
 
         return ResponseEntity.ok().body(response);
     }
@@ -99,21 +120,21 @@ public class AccountController {
     @GetMapping(
             path = "/accounts/{accountId}/operations",
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PageResponse<LedgerEntryResponse>> getHistory(
+    public ResponseEntity<PageResponse<OperationItemResponse>> getHistory(
             @PathVariable UUID accountId,
             @Valid @ModelAttribute HistoryRequest request
     ) {
-        PageResponse<LedgerEntry> page =
+        Page<OperationItem> page =
                 service.getHistory(accountId, request.toQuery());
 
-        PageResponse<LedgerEntryResponse> response = new PageResponse<>(
-                page.items().stream()
-                        .map(LedgerEntryMapper::toResponse)
+        PageResponse<OperationItemResponse> response = new PageResponse<>(
+                page.getContent().stream()
+                        .map(OperationItemResponseMapper::toResponse)
                         .toList(),
-                page.page(),
-                page.size(),
-                page.totalElements(),
-                page.totalPages()
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
         );
 
         return ResponseEntity.ok(response);

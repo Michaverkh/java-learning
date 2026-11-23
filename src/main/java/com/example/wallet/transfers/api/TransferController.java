@@ -28,7 +28,7 @@ public class TransferController {
             @RequestHeader("Idempotency-Key") String key,
             @Valid @RequestBody CreateTransferRequest request
     ) {
-        // Временная проверка до добавления механизма идемпотентности.
+        //TODO Временная проверка до добавления механизма идемпотентности.
         if (key.isBlank() || key.length() > 128) {
             throw new InvalidRequestException("Некорректный Idempotency-Key");
         }
