@@ -1,0 +1,79 @@
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+ANALYZE
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..91.25 rows=50 width=58) (actual time=0.053..0.062 rows=50 loops=1)
+   Buffers: shared hit=1 read=3
+   ->  Index Scan using ledger_entry_history_idx on ledger_entry  (cost=0.42..271.09 rows=149 width=58) (actual time=0.051..0.058 rows=50 loops=1)
+         Index Cond: (account_id = '88d96ab3-2fd0-7165-9d4c-8ce24172488a'::uuid)
+         Buffers: shared hit=1 read=3
+ Planning:
+   Buffers: shared hit=69 read=1
+ Planning Time: 0.414 ms
+ Execution Time: 0.090 ms
+(9 rows)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..5.45 rows=50 width=58) (actual time=0.030..0.039 rows=50 loops=1)
+   Buffers: shared hit=2 read=2
+   ->  Index Scan using ledger_entry_history_idx on ledger_entry  (cost=0.42..15057.87 rows=149740 width=58) (actual time=0.030..0.036 rows=50 loops=1)
+         Index Cond: (account_id = '00000000-0000-0000-0000-000000000001'::uuid)
+         Buffers: shared hit=2 read=2
+ Planning Time: 0.050 ms
+ Execution Time: 0.048 ms
+(7 rows)
+
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=10056.15..10061.18 rows=50 width=58) (actual time=22.501..22.510 rows=50 loops=1)
+   Buffers: shared hit=1337 read=714
+   ->  Index Scan using ledger_entry_history_idx on ledger_entry  (cost=0.42..15057.87 rows=149740 width=58) (actual time=0.007..19.851 rows=100050 loops=1)
+         Index Cond: (account_id = '00000000-0000-0000-0000-000000000001'::uuid)
+         Buffers: shared hit=1337 read=714
+ Planning Time: 0.058 ms
+ Execution Time: 22.524 ms
+(7 rows)
+
+SELECT 1
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=26.12..35.95 rows=50 width=58) (actual time=0.038..0.047 rows=50 loops=1)
+   Buffers: shared hit=3 read=1, local hit=1
+   InitPlan 1 (returns $0,$1)
+     ->  Seq Scan on week12_cursor  (cost=0.00..25.70 rows=1570 width=24) (actual time=0.008..0.008 rows=1 loops=1)
+           Buffers: local hit=1
+   ->  Index Scan using ledger_entry_history_idx on ledger_entry  (cost=0.42..9815.00 rows=49913 width=58) (actual time=0.038..0.044 rows=50 loops=1)
+         Index Cond: ((account_id = '00000000-0000-0000-0000-000000000001'::uuid) AND (ROW(created_at, id) < ROW($0, $1)))
+         Buffers: shared hit=3 read=1, local hit=1
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.926 ms
+ Execution Time: 0.083 ms
+(12 rows)
+
+ same_page 
+-----------
+ t
+(1 row)
+
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.28..139.49 rows=100 width=88) (actual time=0.028..0.101 rows=100 loops=1)
+   Buffers: shared hit=100 read=2
+   ->  Index Scan using outbox_event_pending_idx on outbox_event  (cost=0.28..1402.13 rows=1007 width=88) (actual time=0.028..0.093 rows=100 loops=1)
+         Buffers: shared hit=100 read=2
+ Planning:
+   Buffers: shared hit=27 read=1
+ Planning Time: 0.547 ms
+ Execution Time: 0.112 ms
+(8 rows)
+
+ table_size | indexes_size | history_index_size | partial_index_size 
+------------+--------------+--------------------+--------------------
+ 31 MB      | 28 MB        | 17 MB              | 56 kB
+(1 row)
+
+DROP TABLE

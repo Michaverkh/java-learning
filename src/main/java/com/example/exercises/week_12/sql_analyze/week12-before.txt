@@ -1,0 +1,110 @@
+                          version                           
+------------------------------------------------------------
+ PostgreSQL 16.0, compiled by Visual C++ build 1935, 64-bit
+(1 row)
+
+ entries | accounts 
+---------+----------
+  300000 |     1001
+(1 row)
+
+              account_id              | entries 
+--------------------------------------+---------
+ 00000000-0000-0000-0000-000000000001 |  150000
+ 002c4237-752b-e92b-ad34-c2aa38b26181 |     150
+ 00551b79-d354-c352-0b85-9151c4121281 |     150
+ 007406f3-ddf1-5899-87a8-dab94be683a1 |     150
+ 00931192-696d-b923-5400-34ab2df2f9be |     150
+(5 rows)
+
+ table_size | indexes_size 
+------------+--------------
+ 31 MB      | 11 MB
+(1 row)
+
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=6564.37..6570.20 rows=50 width=58) (actual time=41.589..44.527 rows=50 loops=1)
+   Buffers: shared hit=4090
+   ->  Gather Merge  (cost=6564.37..6578.84 rows=124 width=58) (actual time=41.588..44.522 rows=50 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4090
+         ->  Sort  (cost=5564.35..5564.50 rows=62 width=58) (actual time=5.296..5.297 rows=17 loops=3)
+               Sort Key: created_at DESC, id DESC
+               Sort Method: top-N heapsort  Memory: 38kB
+               Buffers: shared hit=4090
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Parallel Seq Scan on ledger_entry  (cost=0.00..5562.50 rows=62 width=58) (actual time=4.221..5.230 rows=50 loops=3)
+                     Filter: (account_id = '88d96ab3-2fd0-7165-9d4c-8ce24172488a'::uuid)
+                     Rows Removed by Filter: 99950
+                     Buffers: shared hit=4000
+ Planning:
+   Buffers: shared hit=43
+ Planning Time: 0.171 ms
+ Execution Time: 44.553 ms
+(20 rows)
+
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8626.70..8632.54 rows=50 width=58) (actual time=46.753..51.197 rows=50 loops=1)
+   Buffers: shared hit=4090
+   ->  Gather Merge  (cost=8626.70..23126.58 rows=124276 width=58) (actual time=46.752..51.192 rows=50 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4090
+         ->  Sort  (cost=7626.68..7782.02 rows=62138 width=58) (actual time=20.652..20.653 rows=34 loops=3)
+               Sort Key: created_at DESC, id DESC
+               Sort Method: top-N heapsort  Memory: 38kB
+               Buffers: shared hit=4090
+               Worker 0:  Sort Method: top-N heapsort  Memory: 38kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 38kB
+               ->  Parallel Seq Scan on ledger_entry  (cost=0.00..5562.50 rows=62138 width=58) (actual time=0.009..9.547 rows=50000 loops=3)
+                     Filter: (account_id = '00000000-0000-0000-0000-000000000001'::uuid)
+                     Rows Removed by Filter: 50000
+                     Buffers: shared hit=4000
+ Planning Time: 0.076 ms
+ Execution Time: 51.216 ms
+(18 rows)
+
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=25515.18..25521.01 rows=50 width=58) (actual time=72.970..86.520 rows=50 loops=1)
+   Buffers: shared hit=4090, temp read=896 written=1168
+   ->  Gather Merge  (cost=13847.70..28347.58 rows=124276 width=58) (actual time=56.665..83.873 rows=100050 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4090, temp read=896 written=1168
+         ->  Sort  (cost=12847.68..13003.02 rows=62138 width=58) (actual time=28.357..31.020 rows=33350 loops=3)
+               Sort Key: created_at DESC, id DESC
+               Sort Method: external merge  Disk: 7408kB
+               Buffers: shared hit=4090, temp read=896 written=1168
+               Worker 0:  Sort Method: quicksort  Memory: 3484kB
+               Worker 1:  Sort Method: external merge  Disk: 1912kB
+               ->  Parallel Seq Scan on ledger_entry  (cost=0.00..5562.50 rows=62138 width=58) (actual time=0.008..9.485 rows=50000 loops=3)
+                     Filter: (account_id = '00000000-0000-0000-0000-000000000001'::uuid)
+                     Rows Removed by Filter: 50000
+                     Buffers: shared hit=4000
+ Planning Time: 0.072 ms
+ Execution Time: 93.219 ms
+(18 rows)
+
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=2667.84..2668.09 rows=100 width=88) (actual time=9.227..9.237 rows=100 loops=1)
+   Buffers: shared hit=1630
+   ->  Sort  (cost=2667.84..2670.31 rows=990 width=88) (actual time=9.226..9.230 rows=100 loops=1)
+         Sort Key: created_at, id
+         Sort Method: top-N heapsort  Memory: 38kB
+         Buffers: shared hit=1630
+         ->  Seq Scan on outbox_event  (cost=0.00..2630.00 rows=990 width=88) (actual time=0.020..9.057 rows=1000 loops=1)
+               Filter: (published_at IS NULL)
+               Rows Removed by Filter: 99000
+               Buffers: shared hit=1630
+ Planning:
+   Buffers: shared hit=33
+ Planning Time: 1.020 ms
+ Execution Time: 9.261 ms
+(14 rows)
+

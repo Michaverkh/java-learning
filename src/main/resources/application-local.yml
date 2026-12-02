@@ -5,6 +5,8 @@ wallet:
 logging:
   level:
     com.example.wallet: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
 
 spring:
   datasource:

@@ -386,21 +386,22 @@
 Если проект использует jOOQ или Spring Data JDBC, следует заменить JPA этой технологией. Не нужно учить ORM «на всякий
 случай».
 
-### Неделя 12. Индексы и планы выполнения
+### [Неделя 12. Индексы и планы выполнения](week-12/indexes-and-query-plans.md)
 
 Темы:
 
-- B-tree;
-- составные и partial indexes;
-- selectivity;
-- `EXPLAIN ANALYZE`;
-- full scan;
-- pagination через offset и cursor;
-- стоимость индексов при записи.
+- [B-tree](week-12/indexes-and-query-plans.md#1-b-tree-как-индекс-находит-данные);
+- [составные](week-12/indexes-and-query-plans.md#2-составные-индексы-порядок-столбцов) и
+  [частичные индексы](week-12/indexes-and-query-plans.md#3-частичные-индексы);
+- [избирательность условий и статистика](week-12/indexes-and-query-plans.md#4-избирательность-и-статистика);
+- [`EXPLAIN ANALYZE`](week-12/indexes-and-query-plans.md#6-как-читать-explain-analyze);
+- [полное сканирование и другие способы чтения](week-12/indexes-and-query-plans.md#5-способы-чтения-таблицы);
+- [пагинация через offset и cursor](week-12/indexes-and-query-plans.md#7-пагинация-offset-и-cursor);
+- [стоимость индексов при записи](week-12/indexes-and-query-plans.md#8-стоимость-индексов-при-записи).
 
 Практика:
 
-- сгенерировать 100–500 тысяч операций;
+- [лаборатория: сгенерировать 300 тысяч операций](week-12/indexes-and-query-plans.md#9-лаборатория-на-300-тысяч-записей);
 - исследовать планы запросов до и после индекса;
 - реализовать cursor pagination истории операций.
 
