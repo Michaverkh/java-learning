@@ -1,26 +1,27 @@
 package com.example.wallet.accounts;
 
 import com.example.wallet.accounts.entity.AccountEntity;
+import com.example.wallet.accounts.exceptions.AccountByClientIdNotFoundException;
 import com.example.wallet.accounts.exceptions.AccountNotFoundException;
-import com.example.wallet.clients.ClientId;
 import com.example.wallet.clients.ClientNotFoundException;
-import com.example.wallet.clients.ClientRepository;
+import com.example.wallet.clients.JpaClientRepository;
 import com.example.wallet.ledger.JpaLedgerRepository;
 import com.example.wallet.ledger.LedgerEntriesQuery;
 import com.example.wallet.ledger.OperationItem;
 import com.example.wallet.ledger.OperationType;
 import com.example.wallet.ledger.entity.LedgerEntryEntity;
 import com.example.wallet.outbox.JpaOutboxEventRepository;
+import com.example.wallet.outbox.MoneyOperation;
 import com.example.wallet.outbox.OutboxEventEntityFactory;
 import com.example.wallet.outbox.entity.OutboxEventEntity;
 import com.example.wallet.shared.money.Currency;
 import com.example.wallet.shared.money.Money;
+import com.example.wallet.shared.retry.OptimisticLockRetry;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -28,35 +29,30 @@ import java.util.UUID;
 
 @Service
 public class AccountService {
-    // InMemory реализация. Удалить после перевода всего сервиса на db
-    private final AccountRepository accountRepository;
-    private final JpaAccountRepository jpaAccountRepository;
-    // InMemory реализация. Удалить после перевода всего сервиса на db
-    private final ClientRepository clientrepository;
+    private final JpaAccountRepository accountRepository;
+    private final JpaClientRepository clientRepository;
     private final JpaLedgerRepository jpaLedgerRepository;
     private final JpaOutboxEventRepository jpaOutboxEventRepository;
     private final Clock clock;
+    private final WithdrawalAttempt withdrawalAttempt;
 
-    public AccountService(AccountRepository accountRepository, ClientRepository clientrepository,
-                          Clock clock, JpaAccountRepository jpaAccountRepository,
-                          JpaLedgerRepository jpaLedgerRepository, JpaOutboxEventRepository jpaOutboxEventRepository) {
+    public AccountService(JpaClientRepository clientRepository,
+                          Clock clock, JpaAccountRepository accountRepository,
+                          JpaLedgerRepository jpaLedgerRepository, JpaOutboxEventRepository jpaOutboxEventRepository, WithdrawalAttempt withdrawalAttempt) {
         this.accountRepository = accountRepository;
-        this.clientrepository = clientrepository;
-        this.jpaAccountRepository = jpaAccountRepository;
+        this.clientRepository = clientRepository;
         this.jpaLedgerRepository = jpaLedgerRepository;
         this.jpaOutboxEventRepository = jpaOutboxEventRepository;
         this.clock = clock;
+        this.withdrawalAttempt = withdrawalAttempt;
     }
 
-    public Account createAccount(UUID clientInitialId) {
-        ClientId clientId = new ClientId(clientInitialId);
+    public AccountEntity createAccount(UUID clientId) {
         checkClientExistence(clientId);
 
-        Money money = new Money(Currency.RUB, BigDecimal.ZERO);
-        Account account = new Account(
-                new AccountId(UUID.randomUUID()),
+        AccountEntity account = new AccountEntity(
                 clientId,
-                money,
+                Currency.RUB,
                 clock.instant()
         );
         accountRepository.save(account);
@@ -66,13 +62,14 @@ public class AccountService {
 
     public AccountEntity getAccountByIdAndClientId(UUID accountInitialId, UUID clientId) {
         AccountId accountId = new AccountId(accountInitialId);
-        return jpaAccountRepository.findByIdAndClientId(accountId.getValue(), clientId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
+        return accountRepository.findByIdAndClientId(accountId.getValue(), clientId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
     }
 
     @Transactional
     public AccountEntity deposit(UUID accountInitialId, UUID clientId, Money money, String correlationId) {
         AccountId accountId = new AccountId(accountInitialId);
-        AccountEntity accountEntity = jpaAccountRepository.findByIdAndClientId(accountId.getValue(), clientId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
+        AccountEntity accountEntity =
+                accountRepository.findByIdAndClientId(accountId.getValue(), clientId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
         Instant operationTime = clock.instant();
         accountEntity.deposit(money, operationTime);
 
@@ -83,56 +80,57 @@ public class AccountService {
         jpaLedgerRepository.save(ledgerEntryEntity);
 
         OutboxEventEntity outboxEvent = OutboxEventEntityFactory.moneyDeposited(
-                accountId.getValue(), operationId, money, correlationId, operationTime);
+                new MoneyOperation(accountId.getValue(), operationId, money, correlationId, operationTime));
         jpaOutboxEventRepository.save(outboxEvent);
 
         return accountEntity;
     }
 
-    public List<Account> getAccountsByClientId(UUID clientInitialId) {
-        ClientId clientId = new ClientId(clientInitialId);
+    public AccountEntity withdraw(UUID accountInitialId, UUID clientId, Money money, String correlationId) {
+        return OptimisticLockRetry.execute(() ->
+                withdrawalAttempt.withdrawOnce(accountInitialId, clientId, money, correlationId));
+    }
+
+    public List<AccountEntity> getAccountsByClientId(UUID clientId) {
         checkClientExistence(clientId);
-
-        return accountRepository.findAllByClientId(clientId);
+        return accountRepository.findAllByClientId(clientId).orElseThrow(() -> new AccountByClientIdNotFoundException(clientId));
     }
 
-    public Account block(UUID accountInitialId) {
-        AccountId accountId = new AccountId(accountInitialId);
-        Account account =
-                accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
+    @Transactional
+    public AccountEntity block(UUID accountId) {
+        AccountEntity account =
+                accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
 
-        account.block();
-        accountRepository.save(account);
+        account.block(clock.instant());
         return account;
     }
 
-    public Account unblock(UUID accountInitialId) {
-        AccountId accountId = new AccountId(accountInitialId);
-        Account account = accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
+    @Transactional
+    public AccountEntity unblock(UUID accountId) {
+        AccountEntity account = accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
 
-        account.unblock();
-        accountRepository.save(account);
+        account.unblock(clock.instant());
         return account;
     }
 
-    public Account close(UUID accountInitialId) {
-        AccountId accountId = new AccountId(accountInitialId);
-        Account account = accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId.getValue()));
+    @Transactional
+    public AccountEntity close(UUID accountId) {
+        AccountEntity account = accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
 
-        account.close();
+        account.close(clock.instant());
         accountRepository.save(account);
         return account;
     }
 
     public Page<OperationItem> getHistory(UUID accountId, LedgerEntriesQuery ledgerEntriesQuery) {
-        jpaAccountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+        accountRepository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
 
         var pageRequest = PageRequest.of(ledgerEntriesQuery.page(), ledgerEntriesQuery.size());
 
         return jpaLedgerRepository.findAllWithFilters(accountId, ledgerEntriesQuery.dateFrom(), ledgerEntriesQuery.dateTo(), ledgerEntriesQuery.operationType(), pageRequest);
     }
 
-    private void checkClientExistence(ClientId clientId) {
-        clientrepository.findById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId));
+    private void checkClientExistence(UUID clientId) {
+        clientRepository.findById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId));
     }
 }

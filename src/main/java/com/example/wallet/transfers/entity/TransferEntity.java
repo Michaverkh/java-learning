@@ -15,6 +15,7 @@ import static java.util.Objects.requireNonNull;
 public class TransferEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(name = "source_account_id", nullable = false)
@@ -40,16 +41,15 @@ public class TransferEntity {
     @Column(name = "completed_at", nullable = false)
     private Instant completedAt;
 
-    @Column(name = "description")
+    @Column(name = "description", length = 500)
     private String description;
 
     protected TransferEntity() {
         // Для Hibernate.
     }
 
-    public TransferEntity(UUID id, UUID sourceAccountId, UUID targetAccountId, Currency currency, BigDecimal amount,
+    public TransferEntity(UUID sourceAccountId, UUID targetAccountId, Currency currency, BigDecimal amount,
                           TransferStatus status, Instant createdAt, Instant completedAt, String description) {
-        this.id = requireNonNull(id);
         this.sourceAccountId = requireNonNull(sourceAccountId);
         this.targetAccountId = requireNonNull(targetAccountId);
         this.amount = requireNonNull(amount);
@@ -59,5 +59,37 @@ public class TransferEntity {
         this.completedAt = requireNonNull(completedAt);
 
         this.description = description;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getSourceAccountId() {
+        return sourceAccountId;
+    }
+
+    public UUID getTargetAccountId() {
+        return targetAccountId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public Currency getCurrency() {
+        return currency;
+    }
+
+    public TransferStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
     }
 }

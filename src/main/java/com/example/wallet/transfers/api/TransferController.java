@@ -2,9 +2,10 @@ package com.example.wallet.transfers.api;
 
 import com.example.wallet.accounts.AccountId;
 import com.example.wallet.api.error.InvalidRequestException;
-import com.example.wallet.transfers.Transfer;
+import com.example.wallet.api.filter.CorrelationIdFilter;
 import com.example.wallet.transfers.TransferCommand;
 import com.example.wallet.transfers.TransferService;
+import com.example.wallet.transfers.entity.TransferEntity;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +27,8 @@ public class TransferController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TransferResponse> create(
             @RequestHeader("Idempotency-Key") String key,
-            @Valid @RequestBody CreateTransferRequest request
+            @Valid @RequestBody CreateTransferRequest request,
+            @RequestAttribute(CorrelationIdFilter.ATTRIBUTE_NAME) String correlationId
     ) {
         //TODO Временная проверка до добавления механизма идемпотентности.
         if (key.isBlank() || key.length() > 128) {
@@ -37,7 +39,7 @@ public class TransferController {
                 new AccountId(request.targetAccountId()),
                 request.amount(), request.currency(), request.description());
 
-        Transfer transfer = service.createTransfer(command);
+        TransferEntity transfer = service.createTransfer(command, correlationId);
         TransferResponse response = TransferMapper.toResponse(transfer);
         return ResponseEntity.created(
                 URI.create("/api/v1/transfers/" + response.id())
@@ -46,7 +48,7 @@ public class TransferController {
 
     @GetMapping(path = "/{transferId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TransferResponse> get(@PathVariable UUID transferId) {
-        Transfer transfer = service.getTransferById(transferId);
+        TransferEntity transfer = service.getTransferById(transferId);
         TransferResponse response = TransferMapper.toResponse(transfer);
         return ResponseEntity.ok(response);
     }

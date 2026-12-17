@@ -1,11 +1,10 @@
 package com.example.wallet.accounts.exceptions;
 
-import com.example.wallet.accounts.AccountId;
-
 import java.util.Objects;
+import java.util.UUID;
 
 public class AccountNotAllowCloseException extends RuntimeException {
-    public AccountNotAllowCloseException(AccountId accountId) {
-        super("Нельзя закрыть аккаунт с не нулевым балансом: " + Objects.requireNonNull(accountId, "accountId must not be null").getValue());
+    public AccountNotAllowCloseException(UUID accountId) {
+        super("Нельзя закрыть аккаунт с не нулевым балансом: " + Objects.requireNonNull(accountId, "accountId must not be null"));
     }
 }

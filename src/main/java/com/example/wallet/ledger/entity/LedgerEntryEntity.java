@@ -64,4 +64,8 @@ public class LedgerEntryEntity {
     public AccountEntity getAccount() {
         return account;
     }
+
+    public UUID getId() {
+        return id;
+    }
 }

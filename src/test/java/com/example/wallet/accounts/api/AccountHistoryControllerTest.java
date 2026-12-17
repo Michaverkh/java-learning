@@ -1,12 +1,12 @@
 package com.example.wallet.accounts.api;
 
 import com.example.wallet.accounts.AccountService;
-import com.example.wallet.accounts.InMemoryAccountRepository;
 import com.example.wallet.accounts.JpaAccountRepository;
+import com.example.wallet.accounts.WithdrawalAttempt;
 import com.example.wallet.accounts.entity.AccountEntity;
 import com.example.wallet.api.error.ApiExceptionHandler;
 import com.example.wallet.api.filter.CorrelationIdFilter;
-import com.example.wallet.clients.InMemoryClientRepository;
+import com.example.wallet.clients.JpaClientRepository;
 import com.example.wallet.ledger.JpaLedgerRepository;
 import com.example.wallet.ledger.OperationType;
 import com.example.wallet.outbox.JpaOutboxEventRepository;
@@ -43,8 +43,8 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.example.wallet.accounts.api.JpaRepositoryStub.unused;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -90,17 +90,16 @@ class AccountHistoryControllerTest {
     @BeforeEach
     void setUp() {
         jdbc = new JdbcTemplate(dataSource);
-        var service = new AccountService(new InMemoryAccountRepository(), new InMemoryClientRepository(),
-                Clock.fixed(now, ZoneOffset.UTC), accounts, ledger, unused(JpaOutboxEventRepository.class));
+        var service = new AccountService(mock(JpaClientRepository.class),
+                Clock.fixed(now, ZoneOffset.UTC), accounts, ledger, mock(JpaOutboxEventRepository.class),
+                mock(WithdrawalAttempt.class));
         mvc = MockMvcBuilders.standaloneSetup(new AccountController(service))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .addFilters(new CorrelationIdFilter()).build();
     }
 
     private UUID createAccount() {
-        UUID accountId = UUID.randomUUID();
-        accounts.saveAndFlush(new AccountEntity(accountId, UUID.randomUUID(), Currency.RUB, now));
-        return accountId;
+        return accounts.saveAndFlush(new AccountEntity(UUID.randomUUID(), Currency.RUB, now)).getId();
     }
 
     private void saveHistory(UUID accountId) {

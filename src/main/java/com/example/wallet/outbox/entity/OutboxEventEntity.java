@@ -47,6 +47,7 @@ public class OutboxEventEntity {
         // Для Hibernate.
     }
 
+
     public OutboxEventEntity(OutboxAggregateType aggregateType, UUID aggregateId, OutboxEventType eventType,
                              Map<String, Object> payload, Instant createdAt) {
         this.aggregateType = requireNonNull(aggregateType);

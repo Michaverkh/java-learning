@@ -1,6 +1,9 @@
 package com.example.wallet.ledger;
 
 import com.example.wallet.accounts.AccountId;
+import com.example.wallet.ledger.entity.LedgerEntryEntity;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -9,7 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-/** Проверки без сторонних библиотек: запуск через main. */
+/** Проверки журнала с запуском через main. */
 public final class LedgerTest {
     private static final AccountId SOURCE = new AccountId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
     private static final AccountId TARGET = new AccountId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
@@ -64,10 +67,12 @@ public final class LedgerTest {
         check(repository.findAllByAccountId(new AccountId(unknown)).isEmpty(),
                 "unknown account history must be empty");
 
-        LedgerEntryFactory factory = new LedgerEntryFactory(() -> incoming.id(), Clock.fixed(NOW, ZoneOffset.UTC));
-        check(factory.create(TARGET, OPERATION_ID, OperationType.TRANSFER_IN,
-                new BigDecimal("10.00"), new BigDecimal("10.00")).equals(incoming),
-                "factory must use supplied id generator and clock");
+        LedgerEntryFactory factory = new LedgerEntryFactory(UUID::randomUUID, Clock.fixed(NOW, ZoneOffset.UTC));
+        var created = factory.create(TARGET.getValue(), OPERATION_ID, OperationType.TRANSFER_IN,
+                new BigDecimal("10.00"), new BigDecimal("10.00"));
+        var expected = new LedgerEntryEntity(TARGET.getValue(), OPERATION_ID, OperationType.TRANSFER_IN,
+                new BigDecimal("10.00"), new BigDecimal("10.00"), NOW);
+        assertThat(created).usingRecursiveComparison().isEqualTo(expected);
         System.out.println("Ledger checks passed");
     }
 

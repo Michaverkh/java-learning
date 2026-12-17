@@ -3,18 +3,14 @@ package com.example.wallet.api.error;
 import com.example.wallet.accounts.exceptions.*;
 import com.example.wallet.api.filter.CorrelationIdFilter;
 import com.example.wallet.clients.ClientNotFoundException;
+import com.example.wallet.shared.exeptions.CurrencyMismatchException;
 import com.example.wallet.transfers.exceptions.*;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -89,9 +85,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "Счёт неактивен", exception.getMessage(), request);
     }
 
-    @ExceptionHandler(TransferCurrencyMismatchException.class)
+    @ExceptionHandler(CurrencyMismatchException.class)
     public ResponseEntity<ProblemDetail> currencyMismatch(
-            TransferCurrencyMismatchException exception, HttpServletRequest request) {
+            CurrencyMismatchException exception, HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT, "CURRENCY_MISMATCH", "currency-mismatch",
                 "Недопустимая валюта", exception.getMessage(), request);
     }

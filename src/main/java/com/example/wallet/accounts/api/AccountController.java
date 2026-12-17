@@ -1,6 +1,5 @@
 package com.example.wallet.accounts.api;
 
-import com.example.wallet.accounts.Account;
 import com.example.wallet.accounts.AccountService;
 import com.example.wallet.accounts.entity.AccountEntity;
 import com.example.wallet.api.filter.CorrelationIdFilter;
@@ -32,8 +31,8 @@ public class AccountController {
     public ResponseEntity<AccountResponse> create(
             @PathVariable UUID clientId
     ) {
-        Account account = service.createAccount(clientId);
-        AccountResponse response = AccountMapper.toResponse(account);
+        AccountEntity account = service.createAccount(clientId);
+        AccountResponse response = AccountMapper.entityToResponse(account);
 
         return ResponseEntity.created(
                 URI.create("/api/v1/accounts/" + response.id())
@@ -51,6 +50,22 @@ public class AccountController {
     ) {
         Money money = new Money(request.currency(), request.amount());
         AccountEntity accountEntity = service.deposit(accountId, clientId, money, correlationId);
+        AccountResponse response = AccountMapper.entityToResponse(accountEntity);
+
+        return ResponseEntity.ok().body(response);
+    }
+
+    @PostMapping(
+            path = "/accounts/{accountId}/withdraw",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AccountResponse> withdraw(
+            @PathVariable UUID accountId,
+            @Valid @RequestBody WithdrawRequest request,
+            @RequestHeader("X-Client-Id") UUID clientId,
+            @RequestAttribute(CorrelationIdFilter.ATTRIBUTE_NAME) String correlationId
+    ) {
+        Money money = new Money(request.currency(), request.amount());
+        AccountEntity accountEntity = service.withdraw(accountId, clientId, money, correlationId);
         AccountResponse response = AccountMapper.entityToResponse(accountEntity);
 
         return ResponseEntity.ok().body(response);
@@ -75,7 +90,7 @@ public class AccountController {
     public ResponseEntity<List<AccountResponse>> getList(
             @PathVariable UUID clientId
     ) {
-        List<Account> accounts = service.getAccountsByClientId(clientId);
+        List<AccountEntity> accounts = service.getAccountsByClientId(clientId);
         List<AccountResponse> response = AccountMapper.toListResponse(accounts);
 
         return ResponseEntity.ok().body(response);
@@ -87,8 +102,8 @@ public class AccountController {
     public ResponseEntity<AccountResponse> block(
             @PathVariable UUID accountId
     ) {
-        Account account = service.block(accountId);
-        AccountResponse response = AccountMapper.toResponse(account);
+        AccountEntity account = service.block(accountId);
+        AccountResponse response = AccountMapper.entityToResponse(account);
 
         return ResponseEntity.ok().body(response);
     }
@@ -99,8 +114,8 @@ public class AccountController {
     public ResponseEntity<AccountResponse> unBlock(
             @PathVariable UUID accountId
     ) {
-        Account account = service.unblock(accountId);
-        AccountResponse response = AccountMapper.toResponse(account);
+        AccountEntity account = service.unblock(accountId);
+        AccountResponse response = AccountMapper.entityToResponse(account);
 
         return ResponseEntity.ok().body(response);
     }
@@ -111,8 +126,8 @@ public class AccountController {
     public ResponseEntity<AccountResponse> close(
             @PathVariable UUID accountId
     ) {
-        Account account = service.close(accountId);
-        AccountResponse response = AccountMapper.toResponse(account);
+        AccountEntity account = service.close(accountId);
+        AccountResponse response = AccountMapper.entityToResponse(account);
 
         return ResponseEntity.ok().body(response);
     }

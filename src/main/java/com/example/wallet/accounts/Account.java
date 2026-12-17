@@ -80,7 +80,7 @@ public final class Account {
 
     public void close() {
         if (balance.signum() != 0) {
-            throw new AccountNotAllowCloseException(accountId);
+            throw new AccountNotAllowCloseException(accountId.getValue());
         }
         status = AccountStatus.CLOSED;
     }

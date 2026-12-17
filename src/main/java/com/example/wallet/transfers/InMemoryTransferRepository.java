@@ -4,6 +4,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.*;
 
+//TODO: IN memory реализация. Удалить после перехода на Jpa
 @Repository
 public class InMemoryTransferRepository implements TransferRepository {
     private final Map<UUID, Transfer> transfers = new HashMap<>();

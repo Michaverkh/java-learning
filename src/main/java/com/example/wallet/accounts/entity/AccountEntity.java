@@ -2,7 +2,10 @@ package com.example.wallet.accounts.entity;
 
 import com.example.wallet.accounts.AccountStatus;
 import com.example.wallet.accounts.exceptions.AccountNotActiveException;
+import com.example.wallet.accounts.exceptions.AccountNotAllowCloseException;
 import com.example.wallet.accounts.exceptions.AccountNotAllowStatusChangeException;
+import com.example.wallet.accounts.exceptions.InsufficientFundsException;
+import com.example.wallet.shared.exeptions.CurrencyMismatchException;
 import com.example.wallet.shared.money.Currency;
 import com.example.wallet.shared.money.Money;
 import jakarta.persistence.*;
@@ -19,6 +22,7 @@ import static java.util.Objects.requireNonNull;
 public class AccountEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(name = "client_id", nullable = false)
@@ -49,8 +53,7 @@ public class AccountEntity {
         // Для Hibernate.
     }
 
-    public AccountEntity(UUID id, UUID clientId, Currency currency, Instant createdAt) {
-        this.id = requireNonNull(id);
+    public AccountEntity(UUID clientId, Currency currency, Instant createdAt) {
         this.clientId = requireNonNull(clientId);
         this.currency = requireNonNull(currency);
         this.balance = BigDecimal.ZERO.setScale(2);
@@ -92,8 +95,41 @@ public class AccountEntity {
         updatedAt = operationTime;
     }
 
+    public void withdraw(Money money, Instant operationTime) {
+        requireActive();
+        requireSameCurrency(money);
+        requirePositive(money);
+
+        if (balance.compareTo(money.getAmount()) < 0) {
+            throw new InsufficientFundsException();
+        }
+
+        balance = balance.subtract(money.getAmount());
+        updatedAt = operationTime;
+    }
+
     public boolean isActive() {
         return status == AccountStatus.ACTIVE;
+    }
+
+    public void block(Instant operationTime) {
+        requireNotClosed();
+        status = AccountStatus.BLOCKED;
+        updatedAt = operationTime;
+    }
+
+    public void unblock(Instant operationTime) {
+        requireNotClosed();
+        status = AccountStatus.ACTIVE;
+        updatedAt = operationTime;
+    }
+
+    public void close(Instant operationTime) {
+        if (balance.signum() != 0) {
+            throw new AccountNotAllowCloseException(id);
+        }
+        status = AccountStatus.CLOSED;
+        updatedAt = operationTime;
     }
 
     private void requireActive() {
@@ -112,9 +148,7 @@ public class AccountEntity {
         Objects.requireNonNull(money, "money must not be null");
 
         if (currency != money.getCurrency()) {
-            throw new IllegalArgumentException(
-                    "currency must be " + currency
-            );
+            throw new CurrencyMismatchException();
         }
     }
 

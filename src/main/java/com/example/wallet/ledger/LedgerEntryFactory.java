@@ -1,6 +1,6 @@
 package com.example.wallet.ledger;
 
-import com.example.wallet.accounts.AccountId;
+import com.example.wallet.ledger.entity.LedgerEntryEntity;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -22,15 +22,15 @@ public final class LedgerEntryFactory {
     /**
      * amount передаётся со знаком; operationId связывает записи одной операции.
      */
-    public LedgerEntry create(
-            AccountId accountId,
+    public LedgerEntryEntity create(
+            UUID accountId,
             UUID operationId,
             OperationType operationType,
             BigDecimal amount,
             BigDecimal balanceAfter
     ) {
-        return new LedgerEntry(
-                idGenerator.get(), accountId, operationId, operationType,
+        return new LedgerEntryEntity(
+                accountId, operationId, operationType,
                 amount, balanceAfter, clock.instant()
         );
     }

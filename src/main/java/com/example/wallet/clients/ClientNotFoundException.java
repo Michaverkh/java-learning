@@ -1,9 +1,10 @@
 package com.example.wallet.clients;
 
 import java.util.Objects;
+import java.util.UUID;
 
 public class ClientNotFoundException extends RuntimeException {
-    public ClientNotFoundException(ClientId clientId) {
-        super("Клиент не найден: " + Objects.requireNonNull(clientId, "clientId must not be null").value());
+    public ClientNotFoundException(UUID clientId) {
+        super("Клиент не найден: " + Objects.requireNonNull(clientId, "clientId must not be null"));
     }
 }

@@ -1,17 +1,18 @@
 package com.example.wallet.accounts.api;
 
-import com.example.wallet.accounts.AccountService;
-import com.example.wallet.accounts.AccountStatus;
-import com.example.wallet.accounts.InMemoryAccountRepository;
-import com.example.wallet.accounts.JpaAccountRepository;
+import com.example.wallet.accounts.*;
 import com.example.wallet.accounts.entity.AccountEntity;
 import com.example.wallet.api.error.ApiExceptionHandler;
 import com.example.wallet.api.filter.CorrelationIdFilter;
-import com.example.wallet.clients.*;
-import com.example.wallet.ledger.JpaLedgerRepository;
-import com.example.wallet.outbox.JpaOutboxEventRepository;
+import com.example.wallet.clients.ClientStatus;
+import com.example.wallet.clients.JpaClientRepository;
+import com.example.wallet.clients.entity.ClientEntity;
 import com.example.wallet.shared.money.Currency;
 import com.example.wallet.shared.money.Money;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,65 +20,80 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Optional;
 import java.util.UUID;
 
-import static com.example.wallet.accounts.api.JpaRepositoryStub.unused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:account-controller",
+        "spring.flyway.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@ActiveProfiles("test")
 class AccountControllerTest {
-    private final ClientId clientId = new ClientId(UUID.randomUUID());
-    private final InMemoryClientRepository clients = new InMemoryClientRepository();
-    private final InMemoryAccountRepository accounts = new InMemoryAccountRepository();
-    private final UUID storedAccountId = UUID.randomUUID();
     private final Instant now = Instant.parse("2026-10-06T09:00:00Z");
-    private final AccountEntity storedAccount = new AccountEntity(storedAccountId, clientId.value(), Currency.RUB, now);
-    private final JpaAccountRepository jpaAccounts = JpaRepositoryStub.withAccountLookup((id, ownerId) ->
-            Optional.of(storedAccount)
-                    .filter(account -> account.getId().equals(id) && account.getClientId().equals(ownerId)));
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccountController(
-            new AccountService(accounts, clients, Clock.fixed(now, ZoneOffset.UTC),
-                    jpaAccounts, unused(JpaLedgerRepository.class), unused(JpaOutboxEventRepository.class))
-    )).setControllerAdvice(new ApiExceptionHandler())
-            .addFilters(new CorrelationIdFilter()).build();
+    @Autowired private JpaClientRepository clients;
+    @Autowired private JpaAccountRepository accounts;
+    @Autowired private AccountController controller;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new ApiExceptionHandler())
+                .addFilters(new CorrelationIdFilter()).build();
+    }
+
+    private UUID createClient() {
+        return clients.saveAndFlush(new ClientEntity(UUID.randomUUID().toString(), "Иван",
+                ClientStatus.ACTIVE, now, now)).getId();
+    }
+
+    private UUID createAccount() throws Exception {
+        UUID clientId = createClient();
+        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId))
+                .andExpect(status().isCreated());
+        return accounts.findAllByClientId(clientId).orElseThrow().getFirst().getId();
+    }
 
     @Test
     void unknownClientReturns404WithoutCreatingAccount() throws Exception {
-        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
+        UUID clientId = UUID.randomUUID();
+        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.code").value("CLIENT_NOT_FOUND"));
 
-        assertTrue(accounts.findAllByClientId(clientId).isEmpty());
+        assertTrue(accounts.findAllByClientId(clientId).orElseThrow().isEmpty());
     }
 
     @Test
     void existingClientReturns201WithAccountLocation() throws Exception {
-        clients.save(new Client(clientId, "test-client", "Иван", ClientStatus.ACTIVE, now, now));
+        UUID clientId = createClient();
 
-        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
+        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.balance").value("0.00"))
                 .andExpect(header().string("Location",
-                        "/api/v1/accounts/" + accounts.findAllByClientId(clientId).getFirst().id().getValue()));
+                        "/api/v1/accounts/" + accounts.findAllByClientId(clientId).orElseThrow().getFirst().getId()));
     }
 
     @Test
     void getsAccountForOwner() throws Exception {
-        mvc.perform(get("/api/v1/accounts/{accountId}", storedAccountId).header("X-Client-Id", clientId.value()))
+        UUID clientId = createClient();
+        UUID storedAccountId = accounts.saveAndFlush(new AccountEntity(clientId, Currency.RUB, now)).getId();
+        mvc.perform(get("/api/v1/accounts/{accountId}", storedAccountId).header("X-Client-Id", clientId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(storedAccountId.toString()))
-                .andExpect(jsonPath("$.clientId").value(clientId.value().toString()))
+                .andExpect(jsonPath("$.clientId").value(clientId.toString()))
                 .andExpect(jsonPath("$.currency").value("RUB"))
                 .andExpect(jsonPath("$.balance").value("0.00"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -90,7 +106,8 @@ class AccountControllerTest {
 
     @Test
     void unknownAccountReturns404() throws Exception {
-        mvc.perform(get("/api/v1/accounts/{accountId}", UUID.randomUUID()).header("X-Client-Id", clientId.value()))
+        UUID clientId = UUID.randomUUID();
+        mvc.perform(get("/api/v1/accounts/{accountId}", UUID.randomUUID()).header("X-Client-Id", clientId))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
@@ -99,26 +116,24 @@ class AccountControllerTest {
 
     @Test
     void malformedAccountIdReturns400() throws Exception {
-        mvc.perform(get("/api/v1/accounts/not-a-uuid").header("X-Client-Id", clientId.value()))
+        UUID clientId = UUID.randomUUID();
+        mvc.perform(get("/api/v1/accounts/not-a-uuid").header("X-Client-Id", clientId))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void blockReturnsUpdatedAccountAndPreservesItForSubsequentReads() throws Exception {
-        clients.save(new Client(clientId, "test-client", "Иван", ClientStatus.ACTIVE, now, now));
-        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
-                .andExpect(status().isCreated());
-        var account = accounts.findAllByClientId(clientId).getFirst();
+        UUID accountId = createAccount();
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            mvc.perform(post("/api/v1/accounts/{accountId}/block", account.id().getValue()))
+            mvc.perform(post("/api/v1/accounts/{accountId}/block", accountId))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                    .andExpect(jsonPath("$.id").value(account.id().getValue().toString()))
+                    .andExpect(jsonPath("$.id").value(accountId.toString()))
                     .andExpect(jsonPath("$.status").value("BLOCKED"))
                     .andExpect(jsonPath("$.balance").value("0.00"));
         }
-        assertEquals(AccountStatus.BLOCKED, accounts.findById(account.id()).orElseThrow().status());
+        assertEquals(AccountStatus.BLOCKED, accounts.findById(accountId).orElseThrow().getStatus());
     }
 
     @Test
@@ -133,51 +148,49 @@ class AccountControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"block", "unblock"})
     void changingClosedAccountStatusReturns409WithoutChangingState(String operation) throws Exception {
-        clients.save(new Client(clientId, "test-client", "Иван", ClientStatus.ACTIVE, now, now));
-        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
-                .andExpect(status().isCreated());
-        var account = accounts.findAllByClientId(clientId).getFirst();
-        account.close();
-        accounts.save(account);
+        UUID accountId = createAccount();
+        mvc.perform(post("/api/v1/accounts/{accountId}/close", accountId))
+                .andExpect(status().isOk());
 
-        mvc.perform(post("/api/v1/accounts/{accountId}/" + operation, account.id().getValue()))
+        mvc.perform(post("/api/v1/accounts/{accountId}/" + operation, accountId))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.type").value("urn:wallet:problem:account-status-change-not-allowed"))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_STATUS_CHANGE_NOT_ALLOWED"));
 
-        var savedAccount = accounts.findById(account.id()).orElseThrow();
-        assertEquals(AccountStatus.CLOSED, savedAccount.status());
-        assertEquals(0, savedAccount.getBalance().getAmount().signum());
+        var savedAccount = accounts.findById(accountId).orElseThrow();
+        assertEquals(AccountStatus.CLOSED, savedAccount.getStatus());
+        assertEquals(0, savedAccount.getBalance().signum());
     }
 
     @Test
     void closingAccountWithBalanceReturns409WithoutChangingState() throws Exception {
-        clients.save(new Client(clientId, "test-client", "Иван", ClientStatus.ACTIVE, now, now));
-        mvc.perform(post("/api/v1/clients/{clientId}/accounts", clientId.value()))
-                .andExpect(status().isCreated());
-        var account = accounts.findAllByClientId(clientId).getFirst();
-        account.deposit(new Money(Currency.RUB, new BigDecimal("10.00")));
+        UUID accountId = createAccount();
+        var account = accounts.findById(accountId).orElseThrow();
+        account.deposit(Money.rubles("10.00"), now);
+        accounts.saveAndFlush(account);
 
-        mvc.perform(post("/api/v1/accounts/{accountId}/close", account.id().getValue()))
+        mvc.perform(post("/api/v1/accounts/{accountId}/close", accountId))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_CLOSE_NOT_ALLOWED"))
-                .andExpect(jsonPath("$.instance").value("/api/v1/accounts/" + account.id().getValue() + "/close"));
+                .andExpect(jsonPath("$.instance").value("/api/v1/accounts/" + accountId + "/close"));
 
-        assertEquals(AccountStatus.ACTIVE, account.status());
-        assertEquals(new BigDecimal("10.00"), account.getBalance().getAmount());
+        var savedAccount = accounts.findById(accountId).orElseThrow();
+        assertEquals(AccountStatus.ACTIVE, savedAccount.getStatus());
+        assertEquals(new BigDecimal("10.00"), savedAccount.getBalance());
     }
 
     @Test
     void listingAccountsOfUnknownClientReturns404() throws Exception {
-        mvc.perform(get("/api/v1/clients/{clientId}/accounts", clientId.value()))
+        UUID clientId = UUID.randomUUID();
+        mvc.perform(get("/api/v1/clients/{clientId}/accounts", clientId))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.code").value("CLIENT_NOT_FOUND"))
-                .andExpect(jsonPath("$.instance").value("/api/v1/clients/" + clientId.value() + "/accounts"));
+                .andExpect(jsonPath("$.instance").value("/api/v1/clients/" + clientId + "/accounts"));
     }
 }

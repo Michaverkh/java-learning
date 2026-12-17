@@ -15,8 +15,8 @@ class InMemoryClientRepositoryTest {
         Client client = client(new ClientId(UUID.randomUUID()), "external-1", "Иван");
         repository.save(client);
 
-        assertEquals(client, repository.findById(new ClientId(client.id().value())).orElseThrow());
-        assertTrue(repository.findById(new ClientId(UUID.randomUUID())).isEmpty());
+        assertEquals(client, repository.findById(client.id().value()).orElseThrow());
+        assertTrue(repository.findById(UUID.randomUUID()).isEmpty());
     }
 
     @Test
@@ -26,7 +26,7 @@ class InMemoryClientRepositoryTest {
         Client updated = client(id, "external-1", "Иван Петров");
         repository.save(updated);
 
-        assertEquals(updated, repository.findById(id).orElseThrow());
+        assertEquals(updated, repository.findById(id.value()).orElseThrow());
     }
 
     @Test
@@ -36,8 +36,8 @@ class InMemoryClientRepositoryTest {
         repository.save(original);
 
         assertThrows(IllegalArgumentException.class, () -> repository.save(duplicate));
-        assertEquals(original, repository.findById(original.id()).orElseThrow());
-        assertTrue(repository.findById(duplicate.id()).isEmpty());
+        assertEquals(original, repository.findById(original.id().value()).orElseThrow());
+        assertTrue(repository.findById(duplicate.id().value()).isEmpty());
     }
 
     private static Client client(ClientId id, String externalId, String name) {

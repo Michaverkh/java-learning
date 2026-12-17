@@ -417,19 +417,19 @@
 
 ## Месяц 4. Транзакции, concurrency и тестирование
 
-### Неделя 13. ACID и транзакции
+### [Неделя 13. ACID и транзакции](week-13/acid-and-transactions.md)
 
 Темы:
 
-- atomicity, consistency, isolation, durability;
-- lost update, dirty/non-repeatable/phantom reads;
-- isolation levels;
-- database locks;
-- optimistic/pessimistic locking;
-- transaction boundaries;
-- rollback;
-- propagation;
-- ограничения `@Transactional`.
+- [Четыре свойства ACID](week-13/acid-and-transactions.md#четыре-свойства-acid)
+- [Потерянное обновление и аномалии чтения](week-13/acid-and-transactions.md#что-видят-два-запроса)
+- [Уровни изоляции в PostgreSQL](week-13/acid-and-transactions.md#уровни-изоляции-в-postgresql)
+- [Блокировки строк и взаимная блокировка](week-13/acid-and-transactions.md#блокировки-строк)
+- [Оптимистическая и пессимистическая стратегии](week-13/acid-and-transactions.md#выбор-стратегии-записи)
+- [Границы транзакции](week-13/acid-and-transactions.md#границы-перевода)
+- [Откат при ошибке](week-13/acid-and-transactions.md#откат-при-ошибке)
+- [Распространение транзакций](week-13/acid-and-transactions.md#распространение-транзакций)
+- [Ограничения `@Transactional`](week-13/acid-and-transactions.md#как-spring-перехватывает-вызов)
 
 Важно понимать, что Spring реализует declarative transactions через AOP proxy. Поэтому self-invocation и запуск нового
 потока могут нарушить ожидаемую семантику: [как работает
@@ -437,10 +437,8 @@
 
 Практика:
 
-- выполнить два конкурентных списания;
-- воспроизвести lost update;
-- исправить через optimistic или pessimistic locking;
-- проверить целостность ledger.
+- [Выполнить два конкурентных списания и воспроизвести потерянное обновление](week-13/acid-and-transactions.md#опыт-в-двух-сеансах-postgresql)
+- [Исправить конфликт и проверить целостность журнала операций](week-13/acid-and-transactions.md#практика-в-wallet-service)
 
 Материалы:
 
@@ -448,27 +446,31 @@
 - *Spring Start Here*, глава 13
 - *Designing Data-Intensive Applications*, первое издание, глава 7.
 
-### Неделя 14. Java concurrency
+### [Неделя 14. Java concurrency](week-14/shared-state.md)
 
 Темы:
 
-- threads и thread pools;
-- race condition;
-- atomicity и visibility;
-- Java Memory Model;
-- `synchronized`, locks, atomics;
-- concurrent collections;
-- `ExecutorService`;
-- `CompletableFuture`;
-- interruption и cancellation;
-- thread safety Spring singleton beans;
-- virtual threads — обзор, не глубокая оптимизация.
+- [Потоки и пулы потоков](week-14/shared-state.md#потоки-и-пулы)
+- [Состояние гонки на примере двух списаний](week-14/shared-state.md#состояние-гонки)
+- [Атомарность и видимость](week-14/shared-state.md#атомарность-и-видимость)
+- [Модель памяти Java и happens-before](week-14/shared-state.md#модель-памяти-java)
+- [`synchronized`, блокировки и атомарные операции](week-14/shared-state.md#мониторы-блокировки-и-атомарные-операции)
+- [Потокобезопасные коллекции](week-14/shared-state.md#потокобезопасные-коллекции)
+- [`ExecutorService`, очередь задач и перегрузка](week-14/tasks.md#executorservice)
+- [`CompletableFuture` и зависимые вычисления](week-14/tasks.md#completablefuture)
+- [Прерывание и отмена](week-14/tasks.md#прерывание-и-отмена)
+- [Потокобезопасность компонентов Spring с областью singleton](week-14/tasks.md#потокобезопасность-компонентов-spring)
+- [Виртуальные потоки в Java 21 — обзор](week-14/tasks.md#виртуальные-потоки)
 
-Virtual threads стали финальной возможностью в Java 21 и полезны прежде всего при большом числе блокирующих I/O-задач, а
-не для CPU-bound вычислений: [официальное введение](https://dev.java/learn/new-features/virtual-threads/).
+Практика:
+
+- [Запустить опыт с двумя списаниями](week-14/shared-state.md#состояние-гонки)
+- [Разобрать синхронизацию в `ConcurrentWithdrawalIT`](week-14/tasks.md#разбор-concurrentwithdrawalit)
+- [Проверить списания, изоляцию запросов и отмену задач](week-14/tasks.md#практика-в-wallet-service)
 
 Материалы:
 
+- [Введение в виртуальные потоки](https://dev.java/learn/new-features/virtual-threads/)
 - *Java Concurrency in Practice*, главы 2–8 — [содержание](https://jcip.net/contents.html)
 - *Effective Java*, глава 11.
 

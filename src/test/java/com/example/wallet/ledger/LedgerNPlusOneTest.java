@@ -82,12 +82,11 @@ class LedgerNPlusOneTest {
 
         // Отдельный счёт для каждой операции. Лишняя запись гарантирует вызов countQuery.
         for (int index = 0; index <= pageSize; index++) {
-            UUID accountId = UUID.randomUUID();
-            var account = new AccountEntity(accountId, UUID.randomUUID(), Currency.RUB, now);
+            var account = new AccountEntity(UUID.randomUUID(), Currency.RUB, now);
             account.deposit(new Money(Currency.RUB, amount), now);
             entityManager.persist(account);
             entityManager.persist(new LedgerEntryEntity(
-                    accountId, UUID.randomUUID(), OperationType.DEPOSIT, amount, amount, now.plusSeconds(index)
+                    account.getId(), UUID.randomUUID(), OperationType.DEPOSIT, amount, amount, now.plusSeconds(index)
             ));
         }
 

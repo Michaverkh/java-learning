@@ -2,17 +2,14 @@ package com.example.wallet.clients;
 
 import org.springframework.stereotype.Repository;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 @Repository
 public class InMemoryClientRepository implements ClientRepository {
-    private final Map<ClientId, Client> clients = new HashMap<>();
+    private final Map<UUID, Client> clients = new HashMap<>();
 
     @Override
-    public synchronized Optional<Client> findById(ClientId id) {
+    public synchronized Optional<Client> findById(UUID id) {
         Objects.requireNonNull(id, "id must not be null");
         return Optional.ofNullable(clients.get(id));
     }
@@ -28,6 +25,6 @@ public class InMemoryClientRepository implements ClientRepository {
             throw new IllegalArgumentException("client externalId must be unique");
         }
 
-        clients.put(client.id(), client);
+        clients.put(client.id().value(), client);
     }
 }
